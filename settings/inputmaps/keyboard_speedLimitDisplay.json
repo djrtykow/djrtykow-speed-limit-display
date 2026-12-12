@@ -1,0 +1,9 @@
+{
+  "name": "Keyboard",
+  "bindings": [
+    {
+      "control": "alt shift l",
+      "action": "speedLimitDisplay_toggle"
+    }
+  ]
+}

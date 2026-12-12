@@ -1,0 +1,23 @@
+{
+  "domElement": "<speed-limit-display></speed-limit-display>",
+  "name": "Speed Limit Display",
+  "types": [
+    "ui.apps.categories.vehicle_info",
+    "ui.apps.categories.info"
+  ],
+  "description": "Shows the speed limit of the road you are driving on: the same limit the police AI check against. Follows your game's unit setting.",
+  "css": {
+    "right": "20px",
+    "top": "200px",
+    "width": "90px",
+    "height": "110px",
+    "min-width": "50px",
+    "min-height": "60px"
+  },
+  "author": "djrtykow",
+  "version": "1.0.0",
+  "directive": "speedLimitDisplay",
+  "category": "Vehicle",
+  "isAuxiliary": false,
+  "interactive": "no"
+}

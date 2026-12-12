@@ -1,0 +1,10 @@
+{
+ "speedLimitDisplay_toggle": {
+  "cat": "gameplay",
+  "order": 910,
+  "ctx": "tlua",
+  "onDown": "if not extensions.speedLimitDisplay then extensions.load('speedLimitDisplay') end if extensions.speedLimitDisplay then extensions.speedLimitDisplay.toggleOverlay() end",
+  "title": "Speed Limit Display: show / hide sign",
+  "desc": "Shows or hides the on-screen speed limit sign for the road you are on"
+ }
+}
