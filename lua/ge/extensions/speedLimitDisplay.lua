@@ -1,5 +1,5 @@
 -- Speed Limit Display
--- Shows the speed limit of the road the player is driving on, with your live speed beside it.
+-- Shows the speed limit of the road the player is driving on, with your live speed beside it (Google Maps style).
 -- It reads the same value that BeamNG's road tracker (gameplay/traffic/roadTracking) uses, which is what
 -- the police AI (vanilla and RLS Career Overhaul) compare your speed against.
 -- * hotkey (default Alt+Shift+L, rebindable in Options > Controls) toggles an on-screen sign drawn here
@@ -184,98 +184,86 @@ local function updateColorLevel(st, speed)
   colorLevel = colorLevel < target and math.min(target, colorLevel + step) or math.max(target, colorLevel - step)
 end
 
--- gentle glow after a limit change: two soft amber pulses around the limit sign
-local function drawFlash(dl, st, x0, y0, w, h)
+-- text sizes only depend on the text and the space it must fit, so they are cached instead of being
+-- measured again every frame
+local fitCache, fitCacheCount = {}, 0
+local function fitSizeCached(text, maxWidth, maxSize)
+  local key = text .. '|' .. math.floor(maxWidth) .. '|' .. math.floor(maxSize)
+  local v = fitCache[key]
+  if not v then
+    if fitCacheCount > 200 then fitCache, fitCacheCount = {}, 0 end
+    v = fitSize(text, maxWidth, maxSize)
+    fitCache[key] = v
+    fitCacheCount = fitCacheCount + 1
+  end
+  return v
+end
+
+-- gentle glow after a limit change: two soft amber pulses around the whole panel
+local function drawFlash(dl, x0, y0, w, h, corner)
   if flashTimer <= 0 then return end
   flashTimer = math.max(0, flashTimer - frameDt)
   local t = 1 - flashTimer / FLASH_DURATION
   local pulse = math.sin(t * math.pi * 2) ^ 2 * FLASH_MAX_ALPHA
-  local m0 = math.min(w, h)
   for i = 1, 3 do
     local grow = i * 1.6
     local glow = col(1, 0.78, 0.2, pulse * (1 - (i - 1) * 0.3))
-    if st.imperial then
-      im.ImDrawList_AddRect(dl, im.ImVec2(x0 - grow, y0 - grow), im.ImVec2(x0 + w + grow, y0 + h + grow), glow, m0 * 0.08 + grow, 0, 2)
-    else
-      im.ImDrawList_AddCircle(dl, im.ImVec2(x0 + w * 0.5, y0 + h * 0.5), m0 * 0.5 + grow, glow, 64, 2)
-    end
+    im.ImDrawList_AddRect(dl, im.ImVec2(x0 - grow, y0 - grow), im.ImVec2(x0 + w + grow, y0 + h + grow), glow, corner + grow, 0, 2)
   end
 end
 
--- US R2-1 style: white panel with a thin black edge, a thick black inner border, SPEED / LIMIT / number
+-- small US-style limit sign (as in Google Maps): white rounded square, black inner border, number and MPH
 local function drawUsSign(dl, x0, y0, w, h, numText, alpha)
   local black, white = col(0, 0, 0, alpha), col(1, 1, 1, alpha)
   local m = math.min(w, h)
-  local r = m * 0.08
-  local edge = math.max(1, m * 0.015)
-  im.ImDrawList_AddRectFilled(dl, im.ImVec2(x0, y0), im.ImVec2(x0 + w, y0 + h), black, r)
-  im.ImDrawList_AddRectFilled(dl, im.ImVec2(x0 + edge, y0 + edge), im.ImVec2(x0 + w - edge, y0 + h - edge), white, r)
-  local inset = m * 0.06
-  local thick = math.max(1.5, m * 0.045)
+  local r = m * 0.14
+  im.ImDrawList_AddRectFilled(dl, im.ImVec2(x0, y0), im.ImVec2(x0 + w, y0 + h), white, r)
+  local inset = m * 0.07
   im.ImDrawList_AddRect(dl, im.ImVec2(x0 + inset, y0 + inset), im.ImVec2(x0 + w - inset, y0 + h - inset),
-    black, r * 0.8, 0, thick)
-
+    black, r * 0.7, 0, math.max(1.2, m * 0.045))
   local cx = x0 + w * 0.5
-  local innerW = w - 2 * (inset + thick) - m * 0.06
-  local wordSize = math.min(fitSize('SPEED', innerW, h * 0.2), fitSize('LIMIT', innerW, h * 0.2))
-  local numSize = fitSize(numText, innerW, h * 0.42)
-  signText(dl, wordSize, cx, y0 + h * 0.1, black, 'SPEED')
-  signText(dl, wordSize, cx, y0 + h * 0.1 + wordSize * 1.05, black, 'LIMIT')
-  signText(dl, numSize, cx, y0 + h * 0.47, black, numText)
+  local innerW = w - m * 0.3
+  local numSize = fitSizeCached(numText, innerW, h * 0.56)
+  local unitSize = fitSizeCached('MPH', innerW * 0.8, h * 0.2)
+  local top = y0 + (h - (numSize * 0.98 + unitSize)) * 0.5
+  signText(dl, numSize, cx, top, black, numText)
+  signText(dl, unitSize, cx, top + numSize * 0.98, black, 'MPH')
 end
 
--- European (Vienna Convention) style: soft shadow, thin white rim, wide red ring, white face, black number
+-- European (Vienna Convention) style: thin white rim, wide red ring, white face, black number
 local function drawEuSign(dl, cx, cy, radius, numText, alpha)
   local seg = 64
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx + radius * 0.03, cy + radius * 0.05), radius, col(0, 0, 0, 0.28 * alpha), seg)
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius, col(0.72, 0.72, 0.72, alpha), seg)          -- metal edge
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius * 0.97, col(1, 1, 1, alpha), seg)            -- white rim
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius * 0.92, col(0.80, 0.06, 0.09, alpha), seg)   -- red ring
+  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius, col(1, 1, 1, alpha), seg)                -- white rim
+  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius * 0.94, col(0.80, 0.06, 0.09, alpha), seg) -- red ring
   local face = radius * 0.72
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), face, col(1, 1, 1, alpha), seg)                     -- white face
-  local numSize = fitSize(numText, face * (#numText >= 3 and 1.6 or 1.45), face * 1.15)
+  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), face, col(1, 1, 1, alpha), seg)                  -- white face
+  local numSize = fitSizeCached(numText, face * (#numText >= 3 and 1.6 or 1.45), face * 1.15)
   signText(dl, numSize, cx, cy - numSize * 0.56, col(0, 0, 0, alpha), numText)
 end
 
--- live speed (Google Maps style): a black backing the same shape and size as the limit sign (rounded
--- rectangle for mph, circle for km/h) holding a disc with the speed and unit; the disc turns yellow, then red
-local function drawSpeedBubble(dl, cx, cy, w, h, round, speedText, unit)
-  local m = math.min(w, h)
-  local backing = col(0.04, 0.04, 0.04, 0.92)
-  if round then
-    im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx + m * 0.015, cy + m * 0.025), m * 0.5, col(0, 0, 0, 0.28), 64)
-    im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), m * 0.5, backing, 64)
-  else
-    local hw, hh, corner = w * 0.5, h * 0.5, m * 0.08
-    im.ImDrawList_AddRectFilled(dl, im.ImVec2(cx - hw + m * 0.02, cy - hh + m * 0.035),
-      im.ImVec2(cx + hw + m * 0.02, cy + hh + m * 0.035), col(0, 0, 0, 0.28), corner)
-    im.ImDrawList_AddRectFilled(dl, im.ImVec2(cx - hw, cy - hh), im.ImVec2(cx + hw, cy + hh), backing, corner)
-  end
-  local radius = m * (round and 0.4 or 0.42)
-  local pr, pg, pb, tr
+-- live speed in the black panel: number with the unit underneath; white, fading to yellow, then red
+local function drawSpeed(dl, cx, cy, w, h, speedText, unit)
+  local r, g, b
   if colorLevel <= 1 then
     local k = colorLevel
-    pr, pg, pb = 1, 1 + (0.84 - 1) * k, 1 + (0.12 - 1) * k
-    tr = 0.1
+    r, g, b = 1, 1 + (0.82 - 1) * k, 1 + (0.15 - 1) * k
   else
     local k = colorLevel - 1
-    pr, pg, pb = 1 + (0.80 - 1) * k, 0.84 + (0.08 - 0.84) * k, 0.12 + (0.08 - 0.12) * k
-    tr = 0.1 + 0.9 * k
+    r, g, b = 1, 0.82 + (0.25 - 0.82) * k, 0.15 + (0.22 - 0.15) * k
   end
-  local seg = 64
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius, col(pr, pg, pb, 1), seg)
-  local textCol = col(tr, tr, tr, 1)
-  local numSize = fitSize(speedText, radius * 1.4, radius * 0.8)
-  local unitSize = radius * 0.3
-  local top = cy - (numSize * 1.02 + unitSize * 0.9) * 0.5
-  signText(dl, numSize, cx, top, textCol, speedText)
-  signText(dl, unitSize, cx, top + numSize * 1.02, textCol, unit)
+  local c = col(r, g, b, 1)
+  local numSize = fitSizeCached(speedText, w * 0.9, h * 0.52)
+  local unitSize = fitSizeCached(unit, w * 0.8, h * 0.2)
+  local top = cy - (numSize * 0.98 + unitSize) * 0.5
+  signText(dl, numSize, cx, top, c, speedText)
+  signText(dl, unitSize, cx, top + numSize * 0.98, c, unit)
 end
 
 local function drawSign()
   local dl = im.GetWindowDrawList()
   im.SetWindowFontScale(1)
-  baseFontSize = im.GetFontSize()
+  local fs = im.GetFontSize()
+  if fs ~= baseFontSize then baseFontSize, fitCache, fitCacheCount = fs, {}, 0 end
   local wp, ws = im.GetWindowPos(), im.GetWindowSize()
   local pad = 7
   local ax, ay = wp.x + pad, wp.y + pad
@@ -289,24 +277,28 @@ local function drawSign()
   updateColorLevel(st, speed)
   local speedValue = math.floor(speed * (st.imperial and MS_TO_MPH or MS_TO_KMH) + 0.5)
 
-  -- layout: limit sign on the left, speed bubble on the right, scaled to fit the window
-  local signW = st.imperial and ah * 0.69 or ah
-  local bubbleD = signW -- speed panel: same size and shape as the sign
-  local gap = ah * 0.06
-  local scale = math.min(1, aw / (signW + gap + bubbleD))
-  local sh = ah * scale
-  signW, bubbleD, gap = signW * scale, bubbleD * scale, gap * scale
-  local x0 = ax + (aw - (signW + gap + bubbleD)) * 0.5
-  local y0 = ay + (ah - sh) * 0.5
+  -- one black panel, about twice as wide as tall: limit sign on the left, live speed on the right
+  local h = math.min(ah, aw / 2.05)
+  local w = h * 2.05
+  local x0, y0 = ax + (aw - w) * 0.5, ay + (ah - h) * 0.5
+  local corner = st.imperial and h * 0.2 or h * 0.5 -- mph: rounded rectangle, km/h: capsule with round ends
+  local m = h * 0.08 -- margin inside the panel
 
-  drawFlash(dl, st, x0, y0, signW, sh)
+  drawFlash(dl, x0, y0, w, h, corner)
+  im.ImDrawList_AddRectFilled(dl, im.ImVec2(x0 + h * 0.02, y0 + h * 0.04), im.ImVec2(x0 + w + h * 0.02, y0 + h + h * 0.04),
+    col(0, 0, 0, 0.3), corner)
+  im.ImDrawList_AddRectFilled(dl, im.ImVec2(x0, y0), im.ImVec2(x0 + w, y0 + h), col(0.05, 0.05, 0.05, 0.94), corner)
+
+  local signSize = h - 2 * m
   if st.imperial then
-    drawUsSign(dl, x0, y0, signW, sh, numText, alpha)
+    drawUsSign(dl, x0 + m, y0 + m, signSize * 0.92, signSize, numText, alpha)
   else
-    drawEuSign(dl, x0 + signW * 0.5, y0 + sh * 0.5, signW * 0.5, numText, alpha)
+    drawEuSign(dl, x0 + m + signSize * 0.5, y0 + h * 0.5, signSize * 0.5, numText, alpha)
   end
-  drawSpeedBubble(dl, x0 + signW + gap + bubbleD * 0.5, y0 + sh * 0.5, bubbleD, sh, not st.imperial,
-    tostring(speedValue), st.unit)
+  local leftW = (st.imperial and signSize * 0.92 or signSize) + m * (st.imperial and 1 or 1.6)
+  local speedX = x0 + leftW
+  local speedW = w - leftW - (st.imperial and m or h * 0.22)
+  drawSpeed(dl, speedX + speedW * 0.5, y0 + h * 0.5, speedW, h, tostring(speedValue), st.imperial and 'MPH' or 'km/h')
 end
 
 -- After this many failed frames the sign turns itself off for the session, so a problem can never
@@ -321,11 +313,11 @@ local function drawOverlay()
 
   local flags = im.WindowFlags_NoTitleBar + im.WindowFlags_NoScrollbar + im.WindowFlags_NoBackground
     + im.WindowFlags_NoCollapse + im.WindowFlags_NoFocusOnAppearing + im.WindowFlags_NoNav
-  im.SetNextWindowSize(im.ImVec2(200, 134), im.Cond_FirstUseEver)
+  im.SetNextWindowSize(im.ImVec2(190, 100), im.Cond_FirstUseEver)
   im.SetNextWindowPos(im.ImVec2(40, 300), im.Cond_FirstUseEver)
   im.PushStyleVar1(im.StyleVar_WindowBorderSize, 0)
   im.PushStyleVar2(im.StyleVar_WindowPadding, im.ImVec2(7, 7))
-  if im.Begin("Speed Limit##speedLimitDisplayPanel", nil, flags) then
+  if im.Begin("Speed Limit##speedLimitDisplayPill", nil, flags) then
     local fontPushed = pushSignFont()
     local ok, err = pcall(drawSign)
     pcall(im.SetWindowFontScale, 1)
