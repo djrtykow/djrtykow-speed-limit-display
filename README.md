@@ -10,7 +10,7 @@ Tested on BeamNG.drive 0.40 (Windows) with RLS Career Overhaul 2.8.1 on Cabbage 
 
 * **The enforced limit:** reads the road tracker that BeamNG's traffic and police systems use, so the sign matches what the police see.
 * **Looks like a real sign:** a US-style "SPEED LIMIT" sign in mph, or a European round red-ring sign in km/h. It switches with your game's unit setting.
-* **Live speed bubble:** your current speed in a round bubble to the right of the sign, in the same units.
+* **Live speed:** your current speed in a round bubble on a black square, the same height as the sign, to its right. It uses the same units.
 * **Clean numbers:** limits are rounded to the nearest 5 (31 shows as 30, 37 as 35).
 * **Limit change glow:** two soft amber glows when the limit changes. A new limit has to hold for 0.6 s first, so it doesn't flicker at junctions.
 * **Speed colours** (on the speed bubble; the limit sign stays white):

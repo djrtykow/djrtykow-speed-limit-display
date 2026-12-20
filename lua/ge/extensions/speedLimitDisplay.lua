@@ -237,8 +237,15 @@ local function drawEuSign(dl, cx, cy, radius, numText, alpha)
   signText(dl, numSize, cx, cy - numSize * 0.56, col(0, 0, 0, alpha), numText)
 end
 
--- live speed bubble (Google Maps style): white disc with the speed and unit; turns yellow, then red
-local function drawSpeedBubble(dl, cx, cy, radius, speedText, unit)
+-- live speed (Google Maps style): a black rounded square, the same height as the limit sign, holding a
+-- white disc with the speed and unit; the disc turns yellow, then red
+local function drawSpeedBubble(dl, cx, cy, side, speedText, unit)
+  local half = side * 0.5
+  local corner = side * 0.08
+  im.ImDrawList_AddRectFilled(dl, im.ImVec2(cx - half + side * 0.02, cy - half + side * 0.035),
+    im.ImVec2(cx + half + side * 0.02, cy + half + side * 0.035), col(0, 0, 0, 0.28), corner)
+  im.ImDrawList_AddRectFilled(dl, im.ImVec2(cx - half, cy - half), im.ImVec2(cx + half, cy + half), col(0.04, 0.04, 0.04, 0.92), corner)
+  local radius = side * 0.42
   local pr, pg, pb, tr
   if colorLevel <= 1 then
     local k = colorLevel
@@ -250,9 +257,7 @@ local function drawSpeedBubble(dl, cx, cy, radius, speedText, unit)
     tr = 0.1 + 0.9 * k
   end
   local seg = 64
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx + radius * 0.03, cy + radius * 0.05), radius, col(0, 0, 0, 0.28), seg)
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius, col(0.75, 0.75, 0.75, 1), seg)
-  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius * 0.96, col(pr, pg, pb, 1), seg)
+  im.ImDrawList_AddCircleFilled(dl, im.ImVec2(cx, cy), radius, col(pr, pg, pb, 1), seg)
   local textCol = col(tr, tr, tr, 1)
   local numSize = fitSize(speedText, radius * 1.4, radius * 0.8)
   local unitSize = radius * 0.3
@@ -280,8 +285,8 @@ local function drawSign()
 
   -- layout: limit sign on the left, speed bubble on the right, scaled to fit the window
   local signW = st.imperial and ah * 0.69 or ah
-  local bubbleD = ah * 0.8
-  local gap = ah * 0.08
+  local bubbleD = ah -- square speed panel, same height as the sign
+  local gap = ah * 0.06
   local scale = math.min(1, aw / (signW + gap + bubbleD))
   local sh = ah * scale
   signW, bubbleD, gap = signW * scale, bubbleD * scale, gap * scale
@@ -294,7 +299,7 @@ local function drawSign()
   else
     drawEuSign(dl, x0 + signW * 0.5, y0 + sh * 0.5, signW * 0.5, numText, alpha)
   end
-  drawSpeedBubble(dl, x0 + signW + gap + bubbleD * 0.5, y0 + sh * 0.5, bubbleD * 0.5, tostring(speedValue), st.unit)
+  drawSpeedBubble(dl, x0 + signW + gap + bubbleD * 0.5, y0 + sh * 0.5, bubbleD, tostring(speedValue), st.unit)
 end
 
 -- After this many failed frames the sign turns itself off for the session, so a problem can never
@@ -309,7 +314,7 @@ local function drawOverlay()
 
   local flags = im.WindowFlags_NoTitleBar + im.WindowFlags_NoScrollbar + im.WindowFlags_NoBackground
     + im.WindowFlags_NoCollapse + im.WindowFlags_NoFocusOnAppearing + im.WindowFlags_NoNav
-  im.SetNextWindowSize(im.ImVec2(190, 134), im.Cond_FirstUseEver)
+  im.SetNextWindowSize(im.ImVec2(230, 134), im.Cond_FirstUseEver)
   im.SetNextWindowPos(im.ImVec2(40, 300), im.Cond_FirstUseEver)
   im.PushStyleVar1(im.StyleVar_WindowBorderSize, 0)
   im.PushStyleVar2(im.StyleVar_WindowPadding, im.ImVec2(7, 7))
