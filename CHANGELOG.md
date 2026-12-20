@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0
+
+* **Google Maps style layout:** the limit sign is on the left with your live speed in a round bubble to its right, in the same units (mph or km/h).
+* **The colours moved to the speed bubble.** It goes white, then yellow as you near the police ticket speed, then red with white text once you're over it. The limit sign now always stays white.
+* **More realistic km/h sign:** metal edge, thin white rim, wider red ring, larger black number and a soft drop shadow.
+* The panel opens at a new default size and position, so it fits both parts. Drag and resize it as before.
+
 ## v1.0.0
 
 First public release.

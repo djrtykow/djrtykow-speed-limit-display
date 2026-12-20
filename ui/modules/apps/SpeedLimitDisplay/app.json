@@ -15,7 +15,7 @@
     "min-height": "60px"
   },
   "author": "djrtykow",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "directive": "speedLimitDisplay",
   "category": "Vehicle",
   "isAuxiliary": false,
